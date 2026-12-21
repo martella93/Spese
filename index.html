@@ -31,6 +31,7 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset
 <body>
 <main>
 <header class="ph" id="ph"><h1 id="ptitle">Piano</h1><p class="mute" id="psub" style="margin:4px 0 0"></p><div class="ptabs" id="ptabs" role="tablist"><button type="button" role="tab" data-t="piano">Piano</button><button type="button" role="tab" data-t="ric">Ricorrenti</button><button type="button" role="tab" data-t="imp">Impostazioni</button></div></header>
+<section id="renew" class="renew" hidden><h2 id="renewT"></h2><p id="renewP" class="mute" style="margin:0 0 14px"></p><div class="rbtn"><button class="primary" id="renewOk" type="button">Confermo il piano</button><button type="button" id="renewEdit">Modifica</button></div></section>
 <style>.hero{background:var(--hero);color:var(--hero-ink)}.month{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.month b{font:500 17px var(--disp);text-transform:capitalize}.month button{width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#ffffff1f;color:inherit;font-size:22px}.sum{display:flex;justify-content:space-between;align-items:center;gap:12px}.hero .mute{color:#f1faf5b8}#left{font:700 38px/1.1 var(--disp);margin:4px 0}.hero #left.bad{color:#ffb4a6}.ring{--p:0;--c:var(--mint);width:84px;height:84px;flex:none;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),#ffffff24 0);display:grid;place-items:center}.ring[hidden]{display:none}.ring span{width:66px;height:66px;border-radius:50%;background:var(--hero);display:grid;place-items:center;font:700 17px var(--disp)}</style>
 <section class="hero">
 <div class="month"><button id="prev" aria-label="Mese precedente">‹</button><b id="month"></b><button id="next" aria-label="Mese successivo">›</button></div>
@@ -81,7 +82,7 @@ button{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset
 <section class="budget set"><h2>Il mio mese</h2><p class="mute" style="margin:0 0 12px">Se il tuo mese parte quando ti pagano, scrivi il giorno, per esempio 10. Saldo, calendario e grafici seguiranno quel periodo.</p><div class="pl" style="align-items:center;border-top:0"><span>Inizia il giorno</span><span style="display:flex;gap:6px"><input id="sday" inputmode="numeric" placeholder="1" aria-label="Giorno di inizio mese" style="width:64px;text-align:center"><button type="button" id="ssave" style="width:auto;margin:0">Imposta</button></span></div><div class="mute" id="smsg" role="status"></div></section>
 
 <style>summary{cursor:pointer;font:700 18px var(--disp)}.budget label{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}.budget label span{flex:1}.budget input{width:120px;text-align:right}.budget button{margin-top:12px}</style>
-<section class="budget"><details open><summary>Entrate e tetti mensili</summary><form id="budget"><div id="fields"></div><button class="primary" id="saveBudget" disabled>Salva</button><div class="mute" id="bmsg" role="status"></div></form></details></section>
+<section class="budget"><details open><summary>Entrate e tetti mensili</summary><form id="budget"><div id="fields"></div><label><span>Valido da</span><select id="bfrom" aria-label="Valido da" style="width:auto;flex:none;max-width:62%"></select></label><button class="primary" id="saveBudget" disabled>Salva</button><div class="mute" id="bmsg" role="status"></div></form></details></section>
 <section><h2>Copia di sicurezza</h2><p class="mute">I dati stanno solo su questo telefono. Salva una copia ogni tanto.</p><div class="row"><button type="button" id="exp">Salva copia</button><button type="button" id="imp">Ripristina</button></div><input type="file" id="file" accept=".json,application/json" hidden><div class="mute" id="kmsg" role="status"></div></section>
 </main>
 <style>main{padding-bottom:96px}body[data-view=home] main>section:is(#addPage,.plan,.budget),body[data-view=add] main>section:not(#addPage),body[data-view=plan] main>section:not(.plan,.budget){display:none}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}nav button{max-width:224px;margin:0 auto;font-weight:600}nav button[aria-current=page]{background:var(--acc);border-color:var(--acc);color:var(--on)}</style>
@@ -125,6 +126,12 @@ nav button[data-go][aria-current=page]{background:color-mix(in srgb,var(--acc) 1
 </style>
 <style>
 /* viola e nero */
+.renew .mute{color:#e3d9ff}
+html,body{overflow-anchor:none}
+.renew{background:linear-gradient(135deg,#2a1670,#4c1d95);border-color:#6d4bd6}.renew h2{margin:0 0 6px}
+.rbtn{display:flex;gap:8px}.rbtn button{margin:0}.rbtn button[hidden]{display:none}
+.fromrow{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:14px;font-size:14px}.fromrow select{width:auto;max-width:62%}
+.hbwrap{position:relative}.hinc{position:absolute;left:-3px;right:-3px;height:0;border-top:2px dashed #f0abfc;pointer-events:none}
 .ph{display:none;padding-top:6px}body[data-view=add] .ph,body[data-view=plan] .ph{display:block}
 .ph h1{font:700 30px var(--disp);letter-spacing:-.02em;margin:0}
 .ptabs{display:none;gap:8px;margin-top:14px;overflow-x:auto}body[data-view=plan] .ptabs{display:flex}
@@ -234,17 +241,18 @@ $("plan").onsubmit=ev=>{
   const row=(n,v,c)=>{const r=el("div",null,"pl"),l=el("span");const d=el("i",null,"dot");d.style.background=c;l.append(d,n);r.append(l,el("b",eur(v),"num"));return r};
   const edit=el("button","Modifica i dati");edit.type="button";edit.onclick=()=>{$("result").replaceChildren();$("apply").hidden=true;$("plan").hidden=false;showStep(0)};
   $("result").replaceChildren(el("h3","Come dividere "+eur(tot)+" al mese"),bar,...parts.map(([n,v,c])=>row(n,v,c)),el("h3","Tetti per categoria","h3b"),...Object.keys(SPLIT).map(c=>row(c,caps[c],color(c))),edit);
+  $("result").insertBefore(fromRow(),edit);
   $("plan").hidden=true;
   $("pmsg").textContent="È una proposta: la ripartizione del resto è indicativa. Il pulsante sostituisce i tetti attuali.";$("apply").hidden=false;
 };
 $("plan").oninput=()=>{$("apply").hidden=true};
-$("apply").onclick=async()=>{try{await store.setBudget(draft);$("apply").hidden=true;$("pmsg").textContent="Piano salvato: i tetti sono aggiornati."}catch(x){$("pmsg").textContent="Non salvato. Riprova."}};
+$("apply").onclick=async()=>{try{await store.setBudget(withHist(draft,!!$("pfrom")&&$("pfrom").value==="next"));$("apply").hidden=true;$("pmsg").textContent="Piano salvato: i tetti sono aggiornati."}catch(x){$("pmsg").textContent="Non salvato. Riprova."}};
 $("ssave").onclick=async()=>{const v=Math.round(Number($("sday").value||1));if(!(v>=1&&v<=28)){$("smsg").textContent="Scegli un giorno da 1 a 28.";return}
   try{await store.setBudget({...budget,startDay:v});navigated=false;$("smsg").textContent="Il mese inizia il giorno "+v+".";render()}catch(x){$("smsg").textContent="Non salvato. Riprova."}};
-function daily(base,spent,by){
+function daily(base,spent,by,B){
   const now=new Date();
   if(!base||today()<ymd(pStart())||today()>=ymd(pEnd())){$("daily").textContent="";return}
-  const reserved=["Casa (affitto/mutuo)","Bollette","Abbonamenti","Regali e viaggi","Risparmi"].reduce((t,c)=>t+Math.max(0,(budget.caps[c]||0)-(by[c]||0)),0);
+  const reserved=["Casa (affitto/mutuo)","Bollette","Abbonamenti","Regali e viaggi","Risparmi"].reduce((t,c)=>t+Math.max(0,(B.caps[c]||0)-(by[c]||0)),0);
   const days=Math.round((pEnd()-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);
   $("daily").textContent="Puoi spendere "+eur(Math.max(0,base-spent-reserved)/days)+" al giorno";
 }
@@ -255,14 +263,14 @@ function render(){
   $("month").textContent=SD()>1?s0.toLocaleDateString("it-IT",{day:"numeric",month:"short"})+" – "+new Date(e0-864e5).toLocaleDateString("it-IT",{day:"numeric",month:"short"}):cursor.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
   const month=expenses.filter(e=>e.date>=ymd(s0)&&e.date<ymd(e0)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
   const by={};let spent=0;month.forEach(e=>{by[e.cat]=(by[e.cat]||0)+e.amount;spent+=e.amount});
-  const caps=CATS.reduce((s,c)=>s+(budget.caps[c]||0),0),base=budget.income||caps;
+  const B=budgetFor(ymd(s0)),caps=CATS.reduce((s,c)=>s+(B.caps[c]||0),0),base=B.income||caps;
   $("leftLabel").textContent=base?"Disponibile":"Speso nel mese";
   const left=base?base-spent:spent;
   $("left").textContent=eur(left);$("left").classList.toggle("bad",base>0&&left<0);
   $("sub").textContent=base?"Speso "+eur(spent)+" su "+eur(base):"Imposta entrate o tetti nella pagina Piano";
   const max=Math.max(1,...Object.values(by));
-  calendar(key,month);hist();renderRec();
-  daily(base,spent,by);goal();
+  calendar(key,month);hist();renderRec();renewBox();fillFrom($("bfrom"));
+  daily(base,spent,by,B);goal();
   const pct=base?Math.round(spent/base*100):0;
   $("ring").hidden=!base;$("pct").textContent=pct+"%";
   $("ring").style.setProperty("--p",Math.min(100,pct));$("ring").style.setProperty("--c",pct>100?"#fb7185":"var(--mint)");
@@ -272,8 +280,8 @@ function render(){
   const shown=sel?month.filter(e=>e.date===sel):month;
   $("listTitle").textContent=sel?"Spese del "+new Date(sel+"T12:00").toLocaleDateString("it-IT",{day:"numeric",month:"long"}):"Spese del mese";
   $("all").hidden=!sel;
-  $("chart").replaceChildren(...CATS.filter(c=>by[c]||budget.caps[c]).map(c=>{
-    const v=by[c]||0,cap=budget.caps[c]||0,row=el("div",null,"cat"),head=el("div"),bar=el("div",null,"bar"),fill=el("i");
+  $("chart").replaceChildren(...CATS.filter(c=>by[c]||B.caps[c]).map(c=>{
+    const v=by[c]||0,cap=B.caps[c]||0,row=el("div",null,"cat"),head=el("div"),bar=el("div",null,"bar"),fill=el("i");
     const name=el("span");name.append(dot(c),c);head.append(name,el("span",cap?eur(v)+" / "+eur(cap):eur(v),"num"+(cap&&v>cap?" bad":"")));
     fill.style.width=Math.min(100,v/(cap||max)*100)+"%";fill.style.background=cap&&v>cap?"var(--bad)":color(c);
     bar.append(fill);row.append(head,bar);return row}));
@@ -310,7 +318,7 @@ $("budget").onsubmit=async ev=>{
   const vals=[...Array(CATS.length+1)].map((_,i)=>$("b"+i).value.trim()?parse($("b"+i).value):0);
   if(vals.includes(null)){$("bmsg").textContent="Controlla gli importi: usa solo numeri.";return}
   const next={income:vals[0],caps:{},plan:budget.plan||{},startDay:budget.startDay||1,recurring:budget.recurring||[]};CATS.forEach((c,i)=>next.caps[c]=vals[i+1]);
-  try{await store.setBudget(next);$("bmsg").textContent="Salvato."}catch(x){$("bmsg").textContent="Non salvato. Riprova."}
+  try{await store.setBudget(withHist(next,$("bfrom").value==="next"));$("bmsg").textContent="Salvato."}catch(x){$("bmsg").textContent="Non salvato. Riprova."}
 };
 
 let editId=null,recBusy=false,eReady=false,bReady=false;
@@ -320,7 +328,29 @@ function iconBtn(k){const b=el("button");b.type="button";b.className="ib";b.setA
 function endEdit(){editId=null;$("save").textContent="Aggiungi spesa";$("cancelEdit").hidden=true}
 function startEdit(e){editId=e.id;$("amount").value=String(e.amount).replace(".",",");$("date").value=e.date;$("cat").value=e.cat;syncChips();$("note").value=e.note||"";$("save").textContent="Salva modifica";$("cancelEdit").hidden=false;$("msg").textContent="Stai modificando una spesa.";view("add")}
 $("cancelEdit").onclick=()=>{endEdit();$("amount").value="";$("note").value="";$("msg").textContent="";view("home")};
-function maybeRec(){if(eReady&&bReady)runRecurring()}
+const curKey=()=>{const t=new Date();return ymd(new Date(t.getFullYear(),t.getMonth()-(t.getDate()<SD()?1:0),SD()))};
+const nextKey=()=>{const t=new Date();return ymd(new Date(t.getFullYear(),t.getMonth()-(t.getDate()<SD()?1:0)+1,SD()))};
+const dlab=k=>new Date(k+"T12:00").toLocaleDateString("it-IT",{day:"numeric",month:"short"});
+const hasPlan=()=>!!(budget.income||Object.values(budget.caps||{}).some(v=>v>0));
+async function afterLoad(){await runRecurring();if(hasPlan()&&!budget.confirmed&&store){try{await store.setBudget({...budget,confirmed:curKey()})}catch(x){}}}
+function fillFrom(sl){const o=[["now","Questo periodo (da oggi)"],["next","Prossimo periodo (dal "+dlab(nextKey())+")"]];if(!sl.options.length)o.forEach(([v])=>sl.append(el("option",null)));o.forEach(([v,t],i)=>{sl.options[i].value=v;sl.options[i].textContent=t})}
+function fromRow(){const w=el("label",null,"fromrow");w.append(el("span","Valido da"));const sl=el("select");sl.id="pfrom";fillFrom(sl);w.append(sl);return w}
+function renewBox(){
+  const k=curKey(),h=budget.hist||[],sched=h.filter(x=>x.from>k);let mode="";
+  if(hasPlan()&&budget.confirmed&&budget.confirmed<k){mode="ask";$("renewT").textContent="Nuovo periodo dal "+dlab(k);$("renewP").textContent=(h.some(x=>x.from===k)?"Da oggi vale il piano che avevi preparato.":"Il piano è lo stesso del periodo scorso.")+" Lo confermi o vuoi cambiarlo?";$("renewOk").hidden=false;$("renewEdit").textContent="Modifica il piano"}
+  else if(sched.length){mode="sched";$("renewT").textContent="Piano in arrivo";$("renewP").textContent="Il nuovo piano parte il "+dlab(sched[0].from)+". Fino ad allora vale quello attuale.";$("renewOk").hidden=true;$("renewEdit").textContent="Annulla il nuovo piano"}
+  $("renew").hidden=!mode;$("renew").dataset.mode=mode}
+$("renewOk").onclick=async()=>{try{await store.setBudget({...budget,confirmed:curKey()})}catch(x){}};
+$("renewEdit").onclick=async()=>{
+  if($("renew").dataset.mode==="sched"){const k=curKey(),B0=budgetFor(k);try{await store.setBudget({...budget,hist:(budget.hist||[]).filter(x=>x.from<=k),income:B0.income,caps:{...B0.caps}})}catch(x){}return}
+  document.body.dataset.ptab="piano";view("plan")};
+function budgetFor(k){const h=(budget.hist||[]).filter(x=>x.from<=k).sort((a,b)=>a.from.localeCompare(b.from)),x=h[h.length-1];return x?{income:x.income||0,caps:x.caps||{}}:{income:budget.income||0,caps:budget.caps||{}}}
+function withHist(b,nextP){
+  const k=nextP?nextKey():curKey();let h=[...(budget.hist||[])];
+  if(!h.length&&(budget.income||Object.values(budget.caps||{}).some(v=>v>0)))h.push({from:"0000-00-00",income:budget.income||0,caps:{...budget.caps}});
+  h=h.filter(x=>x.from!==k);h.push({from:k,income:b.income||0,caps:{...b.caps}});h.sort((a,c)=>a.from.localeCompare(c.from));
+  return {...b,hist:h,confirmed:nextP?(budget.confirmed||curKey()):curKey()}}
+function maybeRec(){if(eReady&&bReady)afterLoad()}
 async function runRecurring(){
   if(recBusy||!store)return;const list=budget.recurring||[];if(!list.length)return;recBusy=true;
   try{let changed=false;const out=[],cur=today().slice(0,7);
@@ -354,16 +384,16 @@ function hist(){
   const pts=[];
   for(let i=5;i>=0;i--){const st=new Date(cursor.getFullYear(),cursor.getMonth()-i,SD()),a=ymd(st),b=ymd(new Date(cursor.getFullYear(),cursor.getMonth()-i+1,SD()));
     pts.push({st,i,v:expenses.filter(e=>e.date>=a&&e.date<b).reduce((t,e)=>t+e.amount,0)})}
-  const max=Math.max(...pts.map(p=>p.v));
+  pts.forEach(p=>p.inc=budgetFor(ymd(p.st)).income);const max=Math.max(...pts.map(p=>p.v)),scale=Math.max(max,...pts.map(p=>p.inc));
   if(!max){$("hist").style.height="auto";$("hist").replaceChildren(el("div","Quando registri le spese vedrai qui il confronto tra i mesi.","mute"));$("histNote").textContent="";return}
   $("hist").style.height="";
   $("hist").replaceChildren(...pts.map(p=>{const b=el("button",null,"hcol"+(p.i===0?" cur":""));b.type="button";
     b.setAttribute("aria-label",p.st.toLocaleDateString("it-IT",{month:"long"})+": "+eur(p.v));
-    const w=el("div",null,"hbwrap"),bar=el("div",null,"hb");bar.style.height=Math.max(2,p.v/max*100)+"%";w.append(bar);
+    const w=el("div",null,"hbwrap"),bar=el("div",null,"hb");bar.style.height=Math.max(2,p.v/scale*100)+"%";w.append(bar);if(p.inc>0){const m=el("i",null,"hinc");m.style.bottom=p.inc/scale*100+"%";w.append(m)}
     b.append(el("b",p.v?short(p.v):""),w,el("span",p.st.toLocaleDateString("it-IT",{month:"short"})));
     b.onclick=()=>{sel=null;navigated=true;cursor=new Date(p.st.getFullYear(),p.st.getMonth(),1);render()};return b}));
   const prev=pts.slice(0,5).filter(p=>p.v>0);
-  $("histNote").textContent=prev.length?"Media dei periodi precedenti: "+eur(prev.reduce((t,p)=>t+p.v,0)/prev.length)+". Tocca una barra per aprirlo.":"Tocca una barra per aprire quel periodo.";
+  $("histNote").textContent=prev.length?"La linea tratteggiata sono le entrate di quel periodo. Media delle spese precedenti: "+eur(prev.reduce((t,p)=>t+p.v,0)/prev.length)+".":"Tocca una barra per aprire quel periodo.";
 }
 function ready(which){if(which==="e"){if($("save").disabled){$("save").disabled=false;$("msg").textContent="";fromLink()}}else{$("saveBudget").disabled=false;$("apply").disabled=false}}
 
@@ -372,7 +402,7 @@ function localStore(){
   try{data=JSON.parse(localStorage.getItem("spese"))||data}catch(x){}
   const sync=()=>{expenses=data.expenses;if(data.budget)budget=data.budget;try{localStorage.setItem("spese",JSON.stringify(data))}catch(x){}render()};
   store={add:async(id,e)=>{data.expenses=data.expenses.filter(x=>x.id!==id);data.expenses.push({id,...e});sync()},remove:async id=>{data.expenses=data.expenses.filter(e=>e.id!==id);sync()},setBudget:async b=>{data.budget=b;sync();fillBudget();fillPlan()}};
-  sync();fillBudget();fillPlan();ready("e");ready("b");runRecurring();
+  sync();fillBudget();fillPlan();ready("e");ready("b");afterLoad();
   $("msg").textContent="I dati restano solo in questo browser.";
 }
 
@@ -409,7 +439,7 @@ render();
     store={add:(id,e)=>db.doc(root+"/app/expenses/"+id).set(e),remove:id=>db.doc(root+"/app/expenses/"+id).delete(),setBudget:b=>settings.set(b)};
     const fail=()=>$("msg").textContent="Non riesco a leggere i dati. Ricarica la pagina.";
     col.onSnapshot(s=>{expenses=s.docs.map(d=>({id:d.id,...d.data()}));render();ready("e");eReady=true;maybeRec()},fail);
-    settings.onSnapshot(s=>{if(s.exists){const d=s.data();budget={income:d.income||0,caps:{...d.caps},plan:{...d.plan},startDay:d.startDay||1,recurring:d.recurring||[]}}fillBudget();fillPlan();render();ready("b");bReady=true;maybeRec()},fail);
+    settings.onSnapshot(s=>{if(s.exists){const d=s.data();budget={income:d.income||0,caps:{...d.caps},plan:{...d.plan},startDay:d.startDay||1,recurring:d.recurring||[],hist:d.hist||[],confirmed:d.confirmed||""}}fillBudget();fillPlan();render();ready("b");bReady=true;maybeRec()},fail);
   }catch(x){localStore()}
 })();
 </script>
