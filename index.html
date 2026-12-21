@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le mie spese</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Le mie spese">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="App in italiano per annotare le spese da telefono, con calendario mensile. Si inserisce importo e categoria, si impostano tetti mensili e si vede quanto resta, con anello di avanzamento e barre colorate per categoria. Un tracker di budget personale.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* layout: scheda saldo scura, calendario, inserimento, categorie, elenco */
+:root{color-scheme:light;--bg:#eef1ee;--card:#fff;--ink:#14231d;--mute:#5f6e66;--line:#e1e7e3;--acc:#126b4f;--on:#fff;--hero:#0f3d30;--hero-ink:#f1faf5;--mint:#7fe0b5;--bad:#c2412d;--disp:"Bricolage Grotesque",system-ui,sans-serif;--body:Figtree,-apple-system,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1411;--card:#17201c;--ink:#ecf3ef;--mute:#98a89f;--line:#28342e;--acc:#5fd3a2;--on:#06140e;--hero:#143f32;--bad:#ff8571}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1411;--card:#17201c;--ink:#ecf3ef;--mute:#98a89f;--line:#28342e;--acc:#5fd3a2;--on:#06140e;--hero:#143f32;--bad:#ff8571}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:480px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+section{background:var(--card);border-radius:22px;padding:18px}
+h2{font:700 18px var(--disp);margin:0 0 12px}
+input,select,button{font:inherit;font-size:16px;color:inherit;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:11px 12px;width:100%;min-width:0}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.primary{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600;padding:14px}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.mute{color:var(--mute);font-size:13px}.num{font-variant-numeric:tabular-nums}.bad{color:var(--bad)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>.hero{background:var(--hero);color:var(--hero-ink)}.month{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.month b{font:500 17px var(--disp);text-transform:capitalize}.month button{width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#ffffff1f;color:inherit;font-size:22px}.sum{display:flex;justify-content:space-between;align-items:center;gap:12px}.hero .mute{color:#f1faf5b8}#left{font:700 38px/1.1 var(--disp);margin:4px 0}.hero #left.bad{color:#ffb4a6}.ring{--p:0;--c:var(--mint);width:84px;height:84px;flex:none;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),#ffffff24 0);display:grid;place-items:center}.ring[hidden]{display:none}.ring span{width:66px;height:66px;border-radius:50%;background:var(--hero);display:grid;place-items:center;font:700 17px var(--disp)}</style>
+<section class="hero">
+<div class="month"><button id="prev" aria-label="Mese precedente">‹</button><b id="month"></b><button id="next" aria-label="Mese successivo">›</button></div>
+<div class="sum"><div><div class="mute" id="leftLabel">Disponibile</div><div id="left" class="num">–</div><div class="mute num" id="sub"></div><div class="num" id="daily" style="font-weight:600;font-size:14px;margin-top:6px"></div></div><div class="ring" id="ring" hidden><span id="pct"></span></div></div>
+</section>
+
+<style>.plan label{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}.plan label span{flex:1}.plan input{width:140px;text-align:right}.plan button{margin-top:12px}.pl{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:14px}.plan ol{padding-left:20px;font-size:14px;margin:8px 0 0}#goalBox{margin-bottom:10px}</style>
+<section class="plan"><h2>Il mio piano</h2>
+<div id="goalBox" hidden><div class="pl"><span id="goalName"></span><b class="num" id="goalVal"></b></div><div class="bar"><i id="goalBar" style="background:var(--acc)"></i></div></div>
+<details id="planBox" open><summary style="font-size:15px">Crea o aggiorna il piano</summary>
+<form id="plan"><div id="pfields"></div><button class="primary" id="calc">Calcola il piano</button></form>
+<div id="result"></div>
+<button class="primary" id="apply" type="button" disabled hidden>Usa questi tetti</button>
+<div class="mute" id="pmsg" role="status"></div></details>
+<ol><li>Appena arriva lo stipendio, sposta subito la quota di risparmio.</li><li>Ogni giorno registra le spese: bastano pochi secondi.</li><li>Ogni domenica controlla le categorie vicine al tetto.</li><li>Se sfori, togli la differenza da un'altra categoria.</li><li>A fine mese aggiorna i tetti in base a quanto hai speso davvero.</li></ol>
+</section>
+
+<style>.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.wd{text-align:center;font-size:12px;color:var(--mute);padding-bottom:4px}.day{height:50px;padding:4px 0;border:1px solid transparent;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:transparent;line-height:1.2}.day b{font-weight:500;font-size:14px}.day small{font-size:11px;font-weight:600;color:var(--acc);white-space:nowrap}.day.has{background:color-mix(in srgb,var(--acc) var(--t),transparent)}.day.has small{color:var(--ink)}.day.today{border-color:var(--acc)}.day[aria-pressed=true]{background:var(--acc);color:var(--on)}.day[aria-pressed=true] small{color:var(--on)}</style>
+<section><h2>Calendario</h2><div class="grid" id="cal"></div><div class="mute" style="margin-top:10px">Tocca un giorno per vederne le spese o aggiungerne una.</div></section>
+
+<section id="addPage">
+<h2>Nuova spesa</h2>
+<form id="add">
+<div class="row"><input id="amount" inputmode="decimal" placeholder="Importo €" aria-label="Importo in euro" autocomplete="off"><input id="date" type="date" aria-label="Data"></div>
+<div class="row"><select id="cat" aria-label="Categoria"></select></div>
+<div class="row"><input id="note" placeholder="Nota (facoltativa)" aria-label="Nota" maxlength="80"></div>
+<button class="primary" id="save" disabled>Aggiungi spesa</button>
+<div class="mute" id="msg" role="status">Carico i tuoi dati…</div>
+</form>
+</section>
+
+<style>.item{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.item .dot{margin:0}.item span.info{flex:1;min-width:0;overflow-wrap:anywhere}.item button{width:auto;padding:6px 10px;font-size:13px}.lh{display:flex;justify-content:space-between;align-items:start;gap:8px}.lh button{width:auto;padding:6px 10px;font-size:13px}</style>
+<section><div class="lh"><h2 id="listTitle">Spese del mese</h2><button id="all" type="button" hidden>Tutto il mese</button></div><div id="list"></div></section>
+
+<style>.cat{margin-bottom:12px}.cat div:first-child{display:flex;justify-content:space-between;font-size:14px;gap:8px;margin-bottom:4px}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;border-radius:4px}</style>
+<section><h2>Per categoria</h2><div id="chart"></div></section>
+
+<style>summary{cursor:pointer;font:700 18px var(--disp)}.budget label{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}.budget label span{flex:1}.budget input{width:120px;text-align:right}.budget button{margin-top:12px}</style>
+<section class="budget"><details><summary>Entrate e tetti mensili</summary><form id="budget"><div id="fields"></div><button class="primary" id="saveBudget" disabled>Salva</button><div class="mute" id="bmsg" role="status"></div></form></details></section>
+<section><h2>Copia di sicurezza</h2><p class="mute">I dati stanno solo su questo telefono. Salva una copia ogni tanto.</p><div class="row"><button type="button" id="exp">Salva copia</button><button type="button" id="imp">Ripristina</button></div><input type="file" id="file" accept=".json,application/json" hidden><div class="mute" id="kmsg" role="status"></div></section>
+</main>
+<style>main{padding-bottom:96px}body[data-view=home] main>section:is(#addPage,.plan,.budget),body[data-view=add] main>section:not(#addPage),body[data-view=plan] main>section:not(.plan,.budget){display:none}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}nav button{max-width:224px;margin:0 auto;font-weight:600}nav button[aria-current=page]{background:var(--acc);border-color:var(--acc);color:var(--on)}</style>
+<nav><button type="button" data-go="home">Riepilogo</button><button type="button" data-go="add">+ Spesa</button><button type="button" data-go="plan">Piano</button></nav>
+
+<script>
+const CATS=["Casa (affitto/mutuo)","Bollette","Spesa alimentare","Trasporti","Salute","Ristoranti e bar","Svago","Abbonamenti","Abbigliamento","Regali e viaggi","Risparmi","Altro"];
+const COL=["#3b7dd8","#d9a21b","#2e9e62","#1b9aaa","#d64d4d","#e8782f","#8a5cd1","#c94f9b","#5f7cf0","#a9745b","#6a9a2b","#87918c"];
+const color=c=>COL[CATS.indexOf(c)]||COL[11];
+const dot=c=>{const d=el("i",null,"dot");d.style.background=color(c);return d};
+let sel=null;
+const short=n=>n>=1000?(n/1000).toLocaleString("it-IT",{maximumFractionDigits:1})+"k":n<1?"<1":String(Math.round(n));
+function calendar(key,month){
+  const by={};month.forEach(e=>by[e.date]=(by[e.date]||0)+e.amount);
+  const max=Math.max(1,...Object.values(by)),y=cursor.getFullYear(),m=cursor.getMonth();
+  const nodes=["Lu","Ma","Me","Gi","Ve","Sa","Do"].map(d=>el("div",d,"wd"));
+  for(let i=(new Date(y,m,1).getDay()+6)%7;i>0;i--)nodes.push(el("span"));
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+    const date=key+"-"+pad(d),v=by[date],b=el("button",null,"day"+(v?" has":"")+(date===today()?" today":""));
+    b.type="button";b.dataset.d=date;b.setAttribute("aria-pressed",sel===date);
+    b.setAttribute("aria-label",d+(v?", spesi "+eur(v):", nessuna spesa"));
+    if(v)b.style.setProperty("--t",Math.round(12+28*v/max)+"%");
+    b.append(el("b",d),el("small",v?short(v):"\u00a0"));
+    b.onclick=()=>{sel=sel===date?null:date;if(sel)$("date").value=sel;render();document.querySelector('[data-d="'+date+'"]').focus({preventScroll:true})};
+    nodes.push(b)}
+  $("cal").replaceChildren(...nodes);
+}
+const $=id=>document.getElementById(id);
+const eur=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n);
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const parse=s=>{s=s.trim().replace(/[€\s]/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=Number(s);return s&&isFinite(n)&&n>=0?Math.round(n*100)/100:null};
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+
+let expenses=[],budget={income:0,caps:{}},cursor=new Date(),store=null;
+cursor.setDate(1);
+$("date").value=today();
+CATS.forEach(c=>$("cat").append(el("option",c)));
+["Entrate",...CATS].forEach((name,i)=>{const l=el("label");l.append(el("span",name));const inp=el("input");inp.inputMode="decimal";inp.id="b"+i;inp.placeholder="0";l.append(inp);$("fields").append(l)});
+
+function fillBudget(){[budget.income,...CATS.map(c=>budget.caps[c])].forEach((v,i)=>{const f=$("b"+i);if(document.activeElement!==f)f.value=v?String(v).replace(".",","):""})}
+
+const PF=[["income","Entrate nette mensili"],["rent","Affitto o mutuo"],["bills","Bollette al mese"],["subs","Abbonamenti al mese"],["annual","Spese annuali (bollo, assicurazione, vacanze)"],["goalName","Nome dell'obiettivo"],["goal","Importo obiettivo €"],["months","In quanti mesi"]];
+const SPLIT={"Spesa alimentare":45,"Trasporti":15,"Salute":8,"Ristoranti e bar":12,"Svago":10,"Abbigliamento":5,"Altro":5};
+let draft=null;
+PF.forEach(([k,n])=>{const l=el("label");l.append(el("span",n));const i=el("input");i.id="p_"+k;if(k!=="goalName")i.inputMode="decimal";l.append(i);$("pfields").append(l)});
+function fillPlan(){const p={...budget.plan,income:budget.income};PF.forEach(([k])=>{const f=$("p_"+k);if(document.activeElement!==f)f.value=p[k]?String(p[k]).replace(".",","):""})}
+function goal(){
+  const p=budget.plan;$("goalBox").hidden=!(p&&p.goal);if(!p||!p.goal)return;
+  const saved=expenses.filter(e=>e.cat==="Risparmi").reduce((t,e)=>t+e.amount,0);
+  $("goalName").textContent=p.goalName||"Obiettivo";$("goalVal").textContent=eur(saved)+" / "+eur(p.goal);
+  $("goalBar").style.width=Math.min(100,saved/p.goal*100)+"%";
+}
+$("plan").onsubmit=ev=>{
+  ev.preventDefault();$("apply").hidden=true;$("result").replaceChildren();
+  const p={};
+  for(const [k] of PF){const raw=$("p_"+k).value.trim();if(k==="goalName"){p[k]=raw.slice(0,40);continue}const v=raw?parse(raw):0;if(v===null){$("pmsg").textContent="Controlla gli importi: usa solo numeri.";return}p[k]=v}
+  if(!p.income){$("pmsg").textContent="Inserisci le entrate mensili.";return}
+  const annual=Math.round(p.annual/12*100)/100,save=p.goal?Math.round(p.goal/Math.max(1,p.months||12)*100)/100:Math.round(p.income*20)/100;
+  const free=Math.round((p.income-p.rent-p.bills-p.subs-annual-save)*100)/100;
+  if(free<=0){$("pmsg").textContent="Spese fisse e risparmio superano le entrate di "+eur(-free)+". Allunga i mesi o riduci l'obiettivo.";return}
+  const caps={"Casa (affitto/mutuo)":p.rent,"Bollette":p.bills,"Abbonamenti":p.subs,"Regali e viaggi":annual,"Risparmi":save};
+  Object.entries(SPLIT).forEach(([c,q])=>caps[c]=Math.floor(free*q/100));
+  const {income,...rest}=p;draft={income,caps,plan:rest};
+  $("result").replaceChildren(...[["Spese fisse",p.rent+p.bills+p.subs],["Accantonamento spese annuali",annual],["Risparmio",save],["Per tutto il resto",free],...Object.keys(SPLIT).map(c=>["· "+c,caps[c]])].map(([n,v])=>{const r=el("div",null,"pl");r.append(el("span",n),el("b",eur(v),"num"));return r}));
+  $("pmsg").textContent="È una proposta: la ripartizione del resto è indicativa. Il pulsante sostituisce i tetti attuali.";$("apply").hidden=false;
+};
+$("plan").oninput=()=>{$("apply").hidden=true};
+$("apply").onclick=async()=>{try{await store.setBudget(draft);$("apply").hidden=true;$("pmsg").textContent="Piano salvato: i tetti sono aggiornati."}catch(x){$("pmsg").textContent="Non salvato. Riprova."}};
+function daily(base,spent,by){
+  const now=new Date();
+  if(!base||cursor.getFullYear()!==now.getFullYear()||cursor.getMonth()!==now.getMonth()){$("daily").textContent="";return}
+  const reserved=["Casa (affitto/mutuo)","Bollette","Abbonamenti","Regali e viaggi","Risparmi"].reduce((t,c)=>t+Math.max(0,(budget.caps[c]||0)-(by[c]||0)),0);
+  const days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1;
+  $("daily").textContent="Puoi spendere "+eur(Math.max(0,base-spent-reserved)/days)+" al giorno";
+}
+
+function render(){
+  const key=cursor.getFullYear()+"-"+pad(cursor.getMonth()+1);
+  $("month").textContent=cursor.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
+  const month=expenses.filter(e=>e.date.startsWith(key)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  const by={};let spent=0;month.forEach(e=>{by[e.cat]=(by[e.cat]||0)+e.amount;spent+=e.amount});
+  const caps=CATS.reduce((s,c)=>s+(budget.caps[c]||0),0),base=budget.income||caps;
+  $("leftLabel").textContent=base?"Disponibile":"Speso nel mese";
+  const left=base?base-spent:spent;
+  $("left").textContent=eur(left);$("left").classList.toggle("bad",base>0&&left<0);
+  $("sub").textContent=base?"Speso "+eur(spent)+" su "+eur(base):"Imposta entrate o tetti nella pagina Piano";
+  const max=Math.max(1,...Object.values(by));
+  calendar(key,month);
+  daily(base,spent,by);goal();
+  const pct=base?Math.round(spent/base*100):0;
+  $("ring").hidden=!base;$("pct").textContent=pct+"%";
+  $("ring").style.setProperty("--p",Math.min(100,pct));$("ring").style.setProperty("--c",pct>100?"#ffb4a6":"var(--mint)");
+  const shown=sel?month.filter(e=>e.date===sel):month;
+  $("listTitle").textContent=sel?"Spese del "+new Date(sel+"T12:00").toLocaleDateString("it-IT",{day:"numeric",month:"long"}):"Spese del mese";
+  $("all").hidden=!sel;
+  $("chart").replaceChildren(...CATS.filter(c=>by[c]||budget.caps[c]).map(c=>{
+    const v=by[c]||0,cap=budget.caps[c]||0,row=el("div",null,"cat"),head=el("div"),bar=el("div",null,"bar"),fill=el("i");
+    const name=el("span");name.append(dot(c),c);head.append(name,el("span",cap?eur(v)+" / "+eur(cap):eur(v),"num"+(cap&&v>cap?" bad":"")));
+    fill.style.width=Math.min(100,v/(cap||max)*100)+"%";fill.style.background=cap&&v>cap?"var(--bad)":color(c);
+    bar.append(fill);row.append(head,bar);return row}));
+  if(!$("chart").children.length)$("chart").append(el("div","Ancora nessuna spesa.","mute"));
+  $("list").replaceChildren(...shown.map(e=>{
+    const row=el("div",null,"item"),info=el("span",null,"info");
+    info.append(el("div",e.note||e.cat),el("div",e.date.split("-").reverse().join("/")+" · "+e.cat,"mute"));
+    const del=el("button","Elimina");del.type="button";
+    del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent="Confermi?";return}
+      try{await store.remove(e.id)}catch(x){$("msg").textContent="Non sono riuscito a eliminare. Riprova."}};
+    row.append(dot(e.cat),info,el("b",eur(e.amount),"num"),del);return row}));
+  if(!shown.length)$("list").append(el("div",sel?"Nessuna spesa in questo giorno.":"Nessuna spesa in questo mese.","mute"));
+}
+
+$("all").onclick=()=>{sel=null;render()};
+$("prev").onclick=()=>{sel=null;cursor.setMonth(cursor.getMonth()-1);render()};
+$("next").onclick=()=>{sel=null;cursor.setMonth(cursor.getMonth()+1);render()};
+
+$("add").onsubmit=async ev=>{
+  ev.preventDefault();
+  const amount=parse($("amount").value),date=$("date").value;
+  if(!amount||!date){$("msg").textContent="Inserisci un importo valido e una data.";return}
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  $("save").disabled=true;
+  try{await store.add(id,{amount,date,cat:$("cat").value,note:$("note").value.trim()});
+    $("amount").value="";$("note").value="";$("msg").textContent="Aggiunta: "+eur(amount);
+    const p=date.split("-");cursor=new Date(+p[0],+p[1]-1,1);if(sel)sel=date;render()}
+  catch(x){$("msg").textContent="Non salvata. Riprova."}
+  $("save").disabled=false;
+};
+
+$("budget").onsubmit=async ev=>{
+  ev.preventDefault();
+  const vals=[...Array(CATS.length+1)].map((_,i)=>$("b"+i).value.trim()?parse($("b"+i).value):0);
+  if(vals.includes(null)){$("bmsg").textContent="Controlla gli importi: usa solo numeri.";return}
+  const next={income:vals[0],caps:{},plan:budget.plan||{}};CATS.forEach((c,i)=>next.caps[c]=vals[i+1]);
+  try{await store.setBudget(next);$("bmsg").textContent="Salvato."}catch(x){$("bmsg").textContent="Non salvato. Riprova."}
+};
+
+function ready(which){if(which==="e"){if($("save").disabled){$("save").disabled=false;$("msg").textContent="";fromLink()}}else{$("saveBudget").disabled=false;$("apply").disabled=false}}
+
+function localStore(){
+  let data={expenses:[],budget:null};
+  try{data=JSON.parse(localStorage.getItem("spese"))||data}catch(x){}
+  const sync=()=>{expenses=data.expenses;if(data.budget)budget=data.budget;try{localStorage.setItem("spese",JSON.stringify(data))}catch(x){}render()};
+  store={add:async(id,e)=>{data.expenses.push({id,...e});sync()},remove:async id=>{data.expenses=data.expenses.filter(e=>e.id!==id);sync()},setBudget:async b=>{data.budget=b;sync();fillBudget();fillPlan()}};
+  sync();fillBudget();fillPlan();ready("e");ready("b");
+  $("msg").textContent="I dati restano solo in questo browser.";
+}
+
+function view(v){
+  document.body.dataset.view=v;
+  document.querySelectorAll("nav button").forEach(b=>b.dataset.go===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>view(b.dataset.go));
+view("home");
+function fromLink(){
+  const m=location.hash.match(/^#spesa-(\d{1,8})(?:-([A-Za-z0-9-]{0,60}))?$/);if(!m)return;
+  const amount=Number(m[1])/100,note=(m[2]||"").replace(/-+/g," ").trim();
+  if(!amount)return;
+  $("amount").value=amount.toFixed(2).replace(".",",");$("note").value=note;$("date").value=today();
+  const prev=note&&[...expenses].sort((a,b)=>b.date.localeCompare(a.date)).find(e=>(e.note||"").toLowerCase()===note.toLowerCase());
+  $("cat").value=prev?prev.cat:"Altro";
+  $("msg").textContent="Pagamento ricevuto: controlla la categoria e tocca Aggiungi.";
+  view("add");
+  history.replaceState(null,"",location.pathname+location.search);
+}
+addEventListener("hashchange",fromLink);
+
+render();
+(async()=>{
+  try{
+    const db=window.claude&&await window.claude.use("db"),user=window.claude&&await window.claude.use("user");
+    const uid=user&&await user.id();
+    if(!db||!uid)return localStore();
+    const root="data/users/"+uid,col=db.collection(root+"/app/expenses"),settings=db.doc(root+"/settings");
+    store={add:(id,e)=>db.doc(root+"/app/expenses/"+id).set(e),remove:id=>db.doc(root+"/app/expenses/"+id).delete(),setBudget:b=>settings.set(b)};
+    const fail=()=>$("msg").textContent="Non riesco a leggere i dati. Ricarica la pagina.";
+    col.onSnapshot(s=>{expenses=s.docs.map(d=>({id:d.id,...d.data()}));render();ready("e")},fail);
+    settings.onSnapshot(s=>{if(s.exists){const d=s.data();budget={income:d.income||0,caps:{...d.caps},plan:{...d.plan}}}fillBudget();fillPlan();render();ready("b")},fail);
+  }catch(x){localStore()}
+})();
+</script>
+<script>
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([localStorage.getItem("spese")||"{}"],{type:"application/json"}));a.download="spese-"+today()+".json";document.body.append(a);a.click();a.remove()};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async()=>{try{const t=await $("file").files[0].text(),d=JSON.parse(t);if(!Array.isArray(d.expenses)||!d.expenses.every(e=>e&&typeof e.id==="string"&&typeof e.date==="string"&&typeof e.amount==="number"))throw 0;
+if($("imp").dataset.ok!=="1"){$("imp").dataset.ok="1";$("kmsg").textContent="Il ripristino sostituisce i dati attuali. Tocca di nuovo Ripristina e riscegli il file per confermare.";$("file").value="";return}
+localStorage.setItem("spese",t);location.reload()}catch(x){$("kmsg").textContent="Il file non è una copia valida."}};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
